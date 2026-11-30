@@ -20,6 +20,21 @@ services:
   php:
     <<: *php
 
+  # Consumes both queues. --time-limit / --memory-limit make it exit regularly to release memory,
+  # and the restart policy starts a fresh one. Restart it after code changes: make worker-restart.
+  worker:
+    <<: *php
+    command:
+      - php
+      - bin/console
+      - messenger:consume
+      - orders_high_priority
+      - reports_low_priority
+      - --time-limit=3600
+      - --memory-limit=128M
+      - -vv
+    restart: unless-stopped
+
   nginx:
     image: nginx:1.27-alpine
     ports:

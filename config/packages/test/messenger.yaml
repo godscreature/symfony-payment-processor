@@ -1,0 +1,7 @@
+# Tests never touch RabbitMQ: messages stay in memory, where tests can inspect them.
+framework:
+    messenger:
+        transports:
+            orders_high_priority: 'in-memory://'
+            reports_low_priority: 'in-memory://'
+            failed: 'in-memory://'

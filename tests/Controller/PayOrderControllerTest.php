@@ -8,6 +8,7 @@ use App\Entity\Order;
 use App\Enum\Currency;
 use App\Enum\OrderStatus;
 use App\Enum\PaymentGateway;
+use App\Message\OrderPaidMessage;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Cache\Adapter\RedisAdapter;
@@ -49,6 +50,16 @@ final class PayOrderControllerTest extends ApiTestCase
         self::assertSame(OrderStatus::PAID, $order->getStatus());
         self::assertSame(PaymentGateway::from($gateway), $order->getPaymentGateway());
         self::assertSame(2, $order->getVersion());
+
+        // The receipt goes to the high-priority queue only; reports are untouched (Bulkhead).
+        $messages = $this->sentMessages('orders_high_priority');
+        self::assertCount(1, $messages);
+        self::assertInstanceOf(OrderPaidMessage::class, $messages[0]);
+        self::assertSame($orderId->toRfc4122(), $messages[0]->orderId);
+        self::assertSame(self::OWNER_ID, $messages[0]->customerId);
+        self::assertSame(self::ORDER_TOTAL, $messages[0]->totalAmount);
+        self::assertSame($currency->value, $messages[0]->currency);
+        self::assertSame([], $this->sentMessages('reports_low_priority'));
     }
 
     public function testRepeatedRequestWithSameKeyReplaysResultWithoutChargingAgain(): void
@@ -66,8 +77,9 @@ final class PayOrderControllerTest extends ApiTestCase
         self::assertResponseHeaderSame('Idempotent-Replayed', 'true');
         // Same transaction id: the stored response, not a second charge.
         self::assertSame($firstBody, $this->client->getResponse()->getContent());
-        // The order was updated once.
+        // The order was updated once, and the replay sent no second receipt.
         self::assertSame(2, $this->findOrder($orderId)->getVersion());
+        self::assertSame([], $this->sentMessages('orders_high_priority'));
     }
 
     public function testRejectsPayingAlreadyPaidOrder(): void
@@ -81,8 +93,9 @@ final class PayOrderControllerTest extends ApiTestCase
 
         self::assertResponseStatusCodeSame(409);
         self::assertStringContainsString('its status is PAID', (string) $this->responseData()['detail']);
-        // A failed request does not occupy its key.
+        // A failed request does not occupy its key and sends no receipt.
         self::assertFalse($this->redis()->get('idempotency:'.$secondKey));
+        self::assertSame([], $this->sentMessages('orders_high_priority'));
     }
 
     public function testRequestWhileSameKeyIsInProgressGets409(): void

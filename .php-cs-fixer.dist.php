@@ -21,6 +21,8 @@ return (new PhpCsFixer\Config())
         'self_static_accessor' => true,
         // No Yoda conditions: write $value === null, not null === $value.
         'yoda_style' => ['equal' => false, 'identical' => false, 'less_and_greater' => false],
+        // @Symfony joins every `throw new X(...)` into one line, which breaks the 120-character limit.
+        'single_line_throw' => false,
     ])
     ->setFinder($finder)
 ;

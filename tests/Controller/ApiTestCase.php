@@ -10,6 +10,8 @@ use App\Enum\Currency;
 use App\Service\OrderService;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
 use Symfony\Component\Uid\Uuid;
 
 abstract class ApiTestCase extends WebTestCase
@@ -29,6 +31,24 @@ abstract class ApiTestCase extends WebTestCase
         // Limiter state lives in Redis and survives between tests, so start each test from zero.
         self::getContainer()->get('limiter.create_order')->create('127.0.0.1')->reset();
         self::getContainer()->get('limiter.pay_order')->create('127.0.0.1')->reset();
+        self::getContainer()->get('limiter.report_order')->create('127.0.0.1')->reset();
+    }
+
+    /**
+     * Messages the last request sent to a queue. Tests use in-memory transports
+     * (config/packages/test/messenger.yaml), and every request gets a fresh kernel, so this
+     * returns only what the most recent request dispatched.
+     *
+     * @return list<object>
+     */
+    protected function sentMessages(string $transport): array
+    {
+        $inMemory = self::getContainer()->get('messenger.transport.'.$transport);
+        self::assertInstanceOf(InMemoryTransport::class, $inMemory);
+
+        $messages = array_map(static fn (Envelope $envelope): object => $envelope->getMessage(), $inMemory->getSent());
+
+        return array_values($messages);
     }
 
     protected function createOrder(Currency $currency = Currency::UAH, string $customerId = self::OWNER_ID): Uuid

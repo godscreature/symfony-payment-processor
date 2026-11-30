@@ -67,3 +67,4 @@ nelmio_api_doc:
             - { alias: OrderResponse, type: App\Dto\Order\OrderResponseDto }
             - { alias: OrderListResponse, type: App\Dto\Order\OrderListResponseDto }
             - { alias: ErrorResponse, type: App\Dto\Error\ErrorResponseDto }
+            - { alias: ReportQueuedResponse, type: App\Dto\Order\ReportQueuedResponseDto }

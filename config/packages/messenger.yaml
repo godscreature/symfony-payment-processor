@@ -1,22 +1,40 @@
 framework:
     messenger:
-        # Uncomment this (and the failed transport below) to send failed messages to this transport for later handling.
-        # failure_transport: failed
+        # Messages that still fail after all retries land here (Dead Letter Queue).
+        # Inspect with `make messenger-failed`, retry with `make messenger-retry`.
+        failure_transport: failed
 
         transports:
-            # https://symfony.com/doc/current/messenger.html#transport-configuration
-            # async: '%env(MESSENGER_TRANSPORT_DSN)%'
-            # failed: 'doctrine://default?queue_name=failed'
-            sync: 'sync://'
+            # Bulkhead: each workload has its own exchange and queue, so a flood of slow reports
+            # can never delay payment notifications.
+            orders_high_priority:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    exchange:
+                        name: orders_high_priority
+                    queues:
+                        orders_high_priority: ~
+                # Exponential backoff: delay × multiplier^(attempt − 1) = 1 s, 2 s, 4 s, then "failed".
+                retry_strategy:
+                    max_retries: 3
+                    delay: 1000
+                    multiplier: 2
+
+            reports_low_priority:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    exchange:
+                        name: reports_low_priority
+                    queues:
+                        reports_low_priority: ~
+                retry_strategy:
+                    max_retries: 3
+                    delay: 1000
+                    multiplier: 2
+
+            # Stored in Postgres (table messenger_messages) so failed messages can be listed and retried.
+            failed: 'doctrine://default?queue_name=failed'
 
         routing:
-            # Route your messages to the transports
-            # 'App\Message\YourMessage': async
-
-# when@test:
-#    framework:
-#        messenger:
-#            transports:
-#                # replace with your transport name here (e.g., my_transport: 'in-memory://')
-#                # For more Messenger testing tools, see https://github.com/zenstruck/messenger-test
-#                async: 'in-memory://'
+            App\Message\OrderPaidMessage: orders_high_priority
+            App\Message\GenerateOrderReportMessage: reports_low_priority

@@ -6,10 +6,13 @@ TTY     := $(shell test -t 0 || echo -T)
 PHP     := $(DC) exec $(TTY) php
 CONSOLE := $(PHP) bin/console
 
-.PHONY: help init build up down restart ps logs sh console install migrate migration db-test test stan cs-fix cs-check phpcs check cc
+QUEUES  := orders_high_priority reports_low_priority
+
+.PHONY: help init build up stop down restart ps logs sh console install migrate migration db-test test stan cs-fix cs-check \
+	phpcs check cc consume worker-logs worker-restart messenger-failed messenger-retry
 
 help: ## Show available commands
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
 ## —— Docker ————————————————————————————————————————————
 init: build up install migrate ## First-time setup: build, start, install deps, migrate
@@ -20,7 +23,10 @@ build: ## Build the PHP image
 up: ## Start all containers
 	$(DC) up -d
 
-down: ## Stop and remove containers
+stop: ## Stop containers, keep them for a fast `make up`
+	$(DC) stop
+
+down: ## Stop and remove containers (volumes and data are kept)
 	$(DC) down
 
 restart: down up ## Restart all containers
@@ -33,6 +39,22 @@ logs: ## Follow container logs
 
 sh: ## Open a shell in the PHP container
 	$(PHP) bash
+
+## —— Queues ————————————————————————————————————————————
+consume: ## Consume both queues in the foreground (the worker container does this in the background)
+	$(CONSOLE) messenger:consume $(QUEUES) -vv
+
+worker-logs: ## Follow the worker container logs
+	$(DC) logs -f worker
+
+worker-restart: ## Restart the worker, e.g. after code changes
+	$(DC) restart worker
+
+messenger-failed: ## List messages that failed after all retries (Dead Letter Queue)
+	$(CONSOLE) messenger:failed:show
+
+messenger-retry: ## Send every failed message back to its queue
+	$(CONSOLE) messenger:failed:retry --force
 
 ## —— App ———————————————————————————————————————————————
 console: ## Run a Symfony console command: make console c="debug:router"

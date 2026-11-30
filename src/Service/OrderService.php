@@ -8,16 +8,17 @@ use App\Dto\Order\CreateOrderRequestDto;
 use App\Entity\Order;
 use App\Enum\Currency;
 use App\Enum\OrderStatus;
-use App\Event\OrderPaidEvent;
 use App\EventListener\OrderCacheInvalidator;
 use App\Exception\OrderNotFoundException;
 use App\Exception\OrderNotPayableException;
 use App\Exception\PaymentFailedException;
+use App\Message\OrderPaidMessage;
 use App\Payment\PaymentProcessor;
-use App\Payment\PaymentResultDto;
 use App\Repository\OrderRepositoryInterface;
 use Doctrine\ORM\EntityManagerInterface;
-use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\Messenger\Exception\ExceptionInterface as MessengerException;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
 
 final readonly class OrderService
@@ -27,7 +28,8 @@ final readonly class OrderService
         private OrderRepositoryInterface $orders,
         private PaymentProcessor $paymentProcessor,
         private OrderCacheInvalidator $orderCache,
-        private EventDispatcherInterface $eventDispatcher,
+        private MessageBusInterface $messageBus,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -51,7 +53,7 @@ final readonly class OrderService
     }
 
     /**
-     * Charges the order and marks it PAID.
+     * Charges the order and marks it PAID, then queues the receipt (OrderPaidMessage).
      *
      * The row stays locked (SELECT ... FOR UPDATE) from the status check until commit,
      * so two parallel payments of one order run one after another: the second sees PAID and fails.
@@ -62,8 +64,7 @@ final readonly class OrderService
      */
     public function pay(Uuid $orderId): Order
     {
-        /** @var array{Order, PaymentResultDto} $paid */
-        $paid = $this->entityManager->wrapInTransaction(function () use ($orderId): array {
+        $order = $this->entityManager->wrapInTransaction(function () use ($orderId): Order {
             $order = $this->orders->findForUpdate($orderId) ?? throw OrderNotFoundException::withId($orderId);
 
             // Check before charging, so an already paid order is never charged twice.
@@ -74,16 +75,33 @@ final readonly class OrderService
             $result = $this->paymentProcessor->charge($order);
             $order->markPaid($result->gateway, $result->transactionId);
 
-            return [$order, $result];
+            return $order;
         });
-        [$order, $result] = $paid;
 
         // Doctrine already dropped the cache on update, but before commit: a parallel GET could
         // have re-cached the old row in between. Dropping it again after commit closes that gap.
         $this->orderCache->invalidate($orderId);
 
-        $this->eventDispatcher->dispatch(new OrderPaidEvent($orderId, $result->gateway, $result->transactionId));
+        $this->queueReceipt($order);
 
         return $order;
+    }
+
+    /**
+     * Sent only after commit, so a receipt never goes out for a payment that was rolled back.
+     * If the broker is down the payment still stands: the error is logged instead of failing
+     * a request whose money is already taken (see docs/tech_debt: outbox).
+     */
+    private function queueReceipt(Order $order): void
+    {
+        try {
+            $this->messageBus->dispatch(OrderPaidMessage::fromOrder($order));
+        } catch (MessengerException $exception) {
+            $this->logger->critical('Could not queue OrderPaidMessage for order {orderId}: {error}', [
+                'orderId' => $order->getId()->toRfc4122(),
+                'error' => $exception->getMessage(),
+                'exception' => $exception,
+            ]);
+        }
     }
 }

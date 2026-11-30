@@ -13,3 +13,10 @@ framework:
             limit: 10
             interval: '1 minute'
             cache_pool: rate_limiter.cache
+
+        # POST /api/v1/orders/{id}/report: at most 10 requests per minute per client IP.
+        report_order:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
+            cache_pool: rate_limiter.cache

@@ -1,7 +1,7 @@
 # SPS — Order & Payment Processing Service
 
 Symfony 7.4 LTS REST API on PHP 8.5: orders, payments, idempotency, async processing.
-The full specification is in [TASK.md](TASK.md).
+The original requirements are in [docs/specification.md](docs/specification.md).
 
 ## Knowledge map
 
@@ -13,13 +13,14 @@ This file holds only rules. Each topic below has its own index; open it when the
 | Architecture decisions: why the code is built this way | [docs/decisions/README.md](docs/decisions/README.md) |
 | Known tech debt and weak spots | [docs/tech_debt/README.md](docs/tech_debt/README.md) |
 | Plans: what is done and what is next | [docs/plans/README.md](docs/plans/README.md) |
+| Original requirements; deviations are explained in the decisions | [docs/specification.md](docs/specification.md) |
 
 Documentation rules:
 - At most two levels: this map → a topic index → (optionally) one file per item.
 - An index lists items one line each; details go in item files or in the code itself.
 - Folder and file names in `docs/` are snake_case. Topic indexes are named `README.md`.
 - Links show the path from the repo root as text: `[docs/plans/README.md](docs/plans/README.md)`.
-  In nested files the target stays relative to that file: `[TASK.md](../../TASK.md)`.
+  In nested files the target stays relative to that file: `[README.md](../../README.md)`.
 
 ## Environment
 

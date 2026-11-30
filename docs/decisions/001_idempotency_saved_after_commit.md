@@ -6,8 +6,9 @@ Date: 2026-11-24 · Status: Accepted
 
 `POST /api/v1/orders/{id}/pay` charges the order and marks it PAID inside a DB transaction, and stores the
 response in Redis under the Idempotency-Key so that a retry gets the same answer without a second charge.
-`TASK.md` lists "save result in Redis" before "commit". If the response is stored first and the commit then
-fails, every retry replays a success for an order that is not PAID in the database.
+[docs/specification.md](../specification.md) lists "save result in Redis" before "commit".
+If the response is stored first and the commit then fails, every retry replays a success for an order
+that is not PAID in the database.
 
 ## Decision
 

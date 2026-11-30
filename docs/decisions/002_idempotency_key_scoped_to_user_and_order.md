@@ -4,7 +4,8 @@ Date: 2026-11-24 · Status: Accepted
 
 ## Context
 
-`TASK.md` uses a plain Redis key `idempotency:{key}`. A replayed response contains the full order.
+[docs/specification.md](../specification.md) uses a plain Redis key `idempotency:{key}`.
+A replayed response contains the full order.
 If any request with a known key got the stored response, a key reused by mistake (or guessed) for another
 order or by another user would return someone else's order data, or a "paid" answer for the wrong order.
 

@@ -6,6 +6,7 @@ needs more than a few lines.
 | Item | Impact | Next step |
 |---|---|---|
 | The gateway charge happens inside the DB transaction but is not part of it: if the commit fails after a successful charge, the money is taken and the order stays NEW | High: lost payment state | Outbox or a reconciliation job that compares gateway transactions with PAID orders |
+| `OrderPaidMessage` is dispatched after the payment commits; if RabbitMQ is down at that moment the receipt is lost (logged as `critical`, the payment still stands) | High: lost notification | Transactional outbox: write the message in the payment transaction, relay it to RabbitMQ afterwards |
 | `POST /api/v1/orders` needs no authentication and takes `customerId` from the body, so anyone can create orders for another customer | High: security | Require `X-User-Id` and check it equals `customerId` |
 | `CachedOrderRepository` caches Doctrine entities; the cached copy is detached, so changing it silently saves nothing | Medium: easy misuse | Cache a read model (DTO) instead of the entity |
 | Post-commit cache invalidation exists only in `OrderService::pay()` ([docs/decisions/004_order_cache_invalidated_twice.md](../decisions/004_order_cache_invalidated_twice.md)) | Medium: stale reads on future write paths | A generic after-commit hook for invalidation and messages |

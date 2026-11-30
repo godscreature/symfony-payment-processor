@@ -11,6 +11,7 @@ Add a new file with the next number when a decision is made; never rewrite an ac
 | 004 | [docs/decisions/004_order_cache_invalidated_twice.md](004_order_cache_invalidated_twice.md): drop the order cache on update and again after commit | Accepted |
 | 005 | [docs/decisions/005_rate_limit_before_payload_parsing.md](005_rate_limit_before_payload_parsing.md): the rate limit counts invalid requests too | Accepted |
 | 006 | [docs/decisions/006_keep_classic_swagger_php_attributes.md](006_keep_classic_swagger_php_attributes.md): keep `OpenApi\Attributes` despite the deprecation | Accepted |
+| 007 | [docs/decisions/007_bulkhead_queues_and_failed_transport.md](007_bulkhead_queues_and_failed_transport.md): separate queues, failed messages in PostgreSQL, receipt after commit | Accepted |
 
 ## Template
 

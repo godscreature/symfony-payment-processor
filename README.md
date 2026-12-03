@@ -1,3 +1,5 @@
+[![CI](https://github.com/godscreature/symfony-payment-processor/actions/workflows/ci.yml/badge.svg)](https://github.com/godscreature/symfony-payment-processor/actions/workflows/ci.yml)
+
 # SPS — Order & Payment Processing Service
 
 A REST API for creating and paying orders, built to stay correct under concurrent and repeated requests:
@@ -29,7 +31,7 @@ real-looking responses, but no network call is made.
 Requirements: Docker with Compose and `make`. PHP and Composer run only inside the containers.
 
 ```bash
-git clone <repository-url> sps && cd sps
+git clone https://github.com/godscreature/symfony-payment-processor.git sps && cd sps
 make init        # build the image, start all containers, composer install, run migrations
 ```
 
